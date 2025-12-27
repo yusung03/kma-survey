@@ -1,0 +1,141 @@
+import streamlit as st
+import pandas as pd
+import numpy as np
+import os
+
+st.title("AHP/BWM 설문")
+
+if "step" not in st.session_state:
+    st.session_state.step = 1
+
+# 1단계: AHP 쌍대비교
+if st.session_state.step == 1:
+    st.header("1단계: AHP 쌍대비교")
+    st.text_input("이름을 입력해주세요:", key="user_name")
+    st.write("아래 항목들은 육군사관학교 교훈 '지, 인, 용'에 대한 쌍대비교 문항입니다. 각 문항마다 어느 항목이 더 중요한지와 그 중요성의 정도를 선택해주세요.")
+    st.subheader("교훈 항목 간 쌍대비교")
+    col1, col2 = st.columns(2)
+    with col1:
+        st.radio("지 vs 인: 더 중요한 항목을 선택하세요.", ["지", "인"], key="pref_GI")
+    with col2:
+        st.slider("중요도 (1 = 동등, 9 = 매우 큼)", 1, 9, 1, key="intensity_GI")
+    col3, col4 = st.columns(2)
+    with col3:
+        st.radio("지 vs 용: 더 중요한 항목을 선택하세요.", ["지", "용"], key="pref_GY")
+    with col4:
+        st.slider("중요도 (1 = 동등, 9 = 매우 큼)", 1, 9, 1, key="intensity_GY")
+    col5, col6 = st.columns(2)
+    with col5:
+        st.radio("인 vs 용: 더 중요한 항목을 선택하세요.", ["인", "용"], key="pref_IY")
+    with col6:
+        st.slider("중요도 (1 = 동등, 9 = 매우 큼)", 1, 9, 1, key="intensity_IY")
+    if st.button("다음 단계"):
+        st.session_state.step = 2
+
+# 2단계: BWM (Best-Worst 방법)
+if st.session_state.step == 2:
+    st.header("2단계: BWM (Best-Worst 방법)")
+    st.write("이번에는 세 가지 기준 중 Best(가장 중요한 기준)와 Worst(가장 덜 중요한 기준)를 선택한 후, 해당 기준들을 기준으로 다른 기준들과의 상대적 중요도를 평가해주세요.")
+    criteria = ["지", "인", "용"]
+    best = st.selectbox("Best 기준을 선택하세요:", options=criteria, key="best")
+    worst_options = [c for c in criteria if c != best]
+    worst = st.selectbox("Worst 기준을 선택하세요:", options=worst_options, key="worst")
+    if best == worst:
+        st.error("Best와 Worst는 서로 달라야 합니다.")
+    st.subheader("Best 기준 대비 다른 기준들의 중요도")
+    for crit in criteria:
+        if crit == best:
+            continue
+        st.slider(f"{best} vs {crit}: {best}이(가) 얼마나 더 중요한가요?", 1, 9, 1, key=f"B_{best}_{crit}")
+    st.subheader("다른 기준들의 Worst 대비 중요도")
+    for crit in criteria:
+        if crit == worst or crit == best:
+            continue
+        st.slider(f"{crit} vs {worst}: {crit}이(가) 얼마나 더 중요한가요?", 1, 9, 1, key=f"O_{crit}_{worst}")
+    if st.button("다음 단계", key="to_post_survey"):
+        st.session_state.step = 3
+
+# 3단계: 사후 설문
+if st.session_state.step == 3:
+    st.header("3단계: 사후 설문")
+    st.write("다음 문항들은 모델 A(새로운 방법)와 표준 AHP를 활용한 의사결정 과정에 대한 느낀 점을 묻습니다. 각 문항에 대해 가장 적절한 정도를 선택해주세요.")
+    scale_options = ["전혀 아니다", "아니다", "보통이다", "그렇다", "매우 그렇다"]
+    st.radio("Q1. 전체적으로, 모델 A가 표준 AHP보다 인지적으로 덜 부담스러웠다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q1")
+    st.radio("Q2. 판단을 내리는 과정이 모델 A에서 더 빠르게 느껴졌다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q2")
+    st.radio("Q3. 모델 A에서는 '비교해야 할 것'이 명확해서 덜 헷갈렸다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q3")
+    st.radio("Q4. 모델 A는 최종 판단에 대한 확신을 더 높였다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q4")
+    st.radio("Q5. 모델 A는 '내가 왜 그렇게 판단했는지' 근거를 더 명확히 생각하도록 했다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q5")
+    st.radio("Q6. AI의 질문을 통해 내 판단에 존재할 수 있는 편향을 인식하게 되었다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q6")
+    st.radio("Q7. AI 질문은 특정 답변을 유도하거나 강요한다고 느끼지 않았다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q8")
+    st.radio("Q8. AI 질문은 공격적이거나 평가/비난처럼 느껴지지 않았다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q9")
+    st.radio("Q9. AI 질문은 내 고유한 가치판단을 침해하지 않고 '재검토'를 도왔다.", range(1,6), format_func=lambda x: scale_options[x-1], key="Q10")
+    st.number_input("Q10. AI의 질문 이후, 본인이 수정한 쌍대비교 판단의 개수는 몇 개입니까?", min_value=0, key="Q11")
+    if st.button("응답 제출"):
+        # AHP weights 계산
+        pref_GI = st.session_state.pref_GI; val_GI = st.session_state.intensity_GI
+        ratio_GI = 1.0 if val_GI == 1 else (float(val_GI) if pref_GI == "지" else 1.0/float(val_GI))
+        pref_GY = st.session_state.pref_GY; val_GY = st.session_state.intensity_GY
+        ratio_GY = 1.0 if val_GY == 1 else (float(val_GY) if pref_GY == "지" else 1.0/float(val_GY))
+        pref_IY = st.session_state.pref_IY; val_IY = st.session_state.intensity_IY
+        ratio_IY = 1.0 if val_IY == 1 else (float(val_IY) if pref_IY == "인" else 1.0/float(val_IY))
+        A = np.array([
+            [1.0, ratio_GI, ratio_GY],
+            [1.0/ratio_GI, 1.0, ratio_IY],
+            [1.0/ratio_GY, 1.0/ratio_IY, 1.0]
+        ])
+        vals, vecs = np.linalg.eig(A)
+        max_idx = np.argmax(vals.real); w = vecs[:, max_idx].real
+        w = np.abs(w); w_ahp = w / np.sum(w)
+        # BWM weights 계산
+        B = st.session_state.best; W = st.session_state.worst
+        a_Bj = {}; a_jW = {}
+        for crit in ["지","인","용"]:
+            if crit == B: continue
+            key = f"B_{B}_{crit}"
+            if key in st.session_state: a_Bj[crit] = float(st.session_state[key])
+        for crit in ["지","인","용"]:
+            if crit == W or crit == B: continue
+            key = f"O_{crit}_{W}"
+            if key in st.session_state: a_jW[crit] = float(st.session_state[key])
+        a_BW = a_Bj.get(W, 1.0)
+        crit_list = ["지","인","용"]; others = [c for c in crit_list if c != B and c != W]
+        if len(others) == 1:
+            O = others[0]
+        else:
+            O = None
+        if O is not None:
+            best_eps = float("inf"); best_wO = None; best_wW = None
+            for wO in np.arange(0.1, 1.01, 0.001):
+                for wW in np.arange(0.1, 1.01, 0.001):
+                    e1 = abs(1.0/wO - a_Bj.get(O, 1.0))
+                    e2 = abs(1.0/wW - a_BW)
+                    e3 = abs(wO/wW - a_jW.get(O, 1.0))
+                    e = max(e1, e2, e3)
+                    if e < best_eps:
+                        best_eps = e; best_wO = wO; best_wW = wW
+            w_dict = {B: 1.0, O: best_wO if best_wO is not None else 1.0, W: best_wW if best_wW is not None else 1.0}
+            total = w_dict["지"] + w_dict["인"] + w_dict["용"]
+            w_bwm = np.array([w_dict["지"], w_dict["인"], w_dict["용"]]) / total
+        else:
+            w_bwm = np.array([1/3, 1/3, 1/3])
+        # CSV 저장
+        name = st.session_state.user_name if "user_name" in st.session_state else ""
+        ahp_list = [round(x,4) for x in w_ahp]
+        bwm_list = [round(x,4) for x in w_bwm]
+        q_answers = [st.session_state.get(f"Q{i}", "") for i in range(1,7)]
+        q_answers += [st.session_state.get(f"Q{i}", "") for i in [8,9,10,11]]
+        row = [name] + ahp_list + bwm_list + q_answers
+        columns = ["Name","AHP_지","AHP_인","AHP_용","BWM_지","BWM_인","BWM_용",
+                   "Q1","Q2","Q3","Q4","Q5","Q6","Q8","Q9","Q10","Q11"]
+        df = pd.DataFrame([row], columns=columns)
+        file_path = "responses.csv"
+        if not os.path.exists(file_path):
+            df.to_csv(file_path, index=False, encoding='utf-8-sig', float_format='%.4f')
+        else:
+            df.to_csv(file_path, mode='a', header=False, index=False, encoding='utf-8-sig', float_format='%.4f')
+        st.session_state.step = 4
+        st.experimental_rerun()
+
+# 완료 단계
+if st.session_state.step == 4:
+    st.success("설문이 완료되었습니다. 참여해주셔서 감사합니다.")
